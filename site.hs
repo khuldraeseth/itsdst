@@ -1,6 +1,12 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-import Data.Monoid (mappend)
+import Data.Aeson (FromJSON (parseJSON), Result (..), decode, fromJSON)
+import Data.Aeson.KeyMap ((!?))
+import Data.Functor ((<&>))
+import Data.String (fromString)
+import GHC.Exts (IsString)
+import GHC.Generics (Generic)
 import Hakyll
 
 main :: IO ()
@@ -13,18 +19,42 @@ main = hakyll $ do
         route idRoute
         compile compressCssCompiler
 
-    match "data/*" $ do
+    match "data/*.json" $ do
         route $
-            gsubRoute "data/" (const "")
-                `composeRoutes` gsubRoute ".json" (const "/index.html") -- TODO use metadataRoute instead
-        compile $
-            makeItem ""
-                >>= loadAndApplyTemplate "templates/timezone.html" defaultContext
+            metadataRoute $ \m -> foldMap id $ do
+                v <- m !? "route"
+                s <- resultToMaybe $ fromJSON v
+                pure $ constRoute (s ++ "/index.html")
 
-    create ["index.html"] $ do
-        route idRoute
         compile $
-            makeItem "" -- TODO reuse data/est.json output
-                >>= loadAndApplyTemplate "templates/timezone.html" defaultContext
+            getResourceBodyLBS
+                >>= withItemBody (\s -> pure $ decode s)
+                >>= withItemBody (maybe (noResult "meow") pure)
+                >>= loadAndApplyTemplate "templates/timezone.html" tzContext
 
     match "templates/*" $ compile templateBodyCompiler
+
+data Timezone = Timezone
+    { name :: String
+    , abbreviation :: String
+    , dstName :: String
+    , dstAbbreviation :: String
+    }
+    deriving (Generic, Show)
+
+instance FromJSON Timezone
+
+tzContext :: Context Timezone
+tzContext =
+    field "name" (pure . name . itemBody)
+        <> field "abbreviation" (pure . abbreviation . itemBody)
+        <> field "dstName" (pure . dstName . itemBody)
+        <> field "dstAbbreviation" (pure . dstAbbreviation . itemBody)
+
+getResourceBodyLBS :: (IsString a) => Compiler (Item a)
+getResourceBodyLBS = getResourceBody <&> fmap fromString
+
+resultToMaybe :: Result a -> Maybe a
+resultToMaybe = \case
+    Error _ -> Nothing
+    Success x -> Just x
