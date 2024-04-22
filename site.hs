@@ -27,10 +27,16 @@ main = hakyll $ do
                 pure $ constRoute (s ++ "/index.html")
 
         compile $
-            getResourceBodyLBS
+            getResourceLBS
                 >>= withItemBody (\s -> pure $ decode s)
                 >>= withItemBody (maybe (noResult "meow") pure)
                 >>= loadAndApplyTemplate "templates/timezone.html" tzContext
+
+    create ["index.html"] $ do
+        route idRoute
+        compile @String $
+            loadBody "data/est.json"
+                >>= makeItem
 
     match "templates/*" $ compile templateBodyCompiler
 
@@ -50,9 +56,6 @@ tzContext =
         <> field "abbreviation" (pure . abbreviation . itemBody)
         <> field "dstName" (pure . dstName . itemBody)
         <> field "dstAbbreviation" (pure . dstAbbreviation . itemBody)
-
-getResourceBodyLBS :: (IsString a) => Compiler (Item a)
-getResourceBodyLBS = getResourceBody <&> fmap fromString
 
 resultToMaybe :: Result a -> Maybe a
 resultToMaybe = \case
