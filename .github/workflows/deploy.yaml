@@ -6,12 +6,12 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-  pages: write
-
 jobs:
-  deploy:
+  build:
+    permissions:
+      contents: read
+      pages: write
+
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,6 +57,19 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
