@@ -32,6 +32,12 @@ main = hakyll $ do
                 >>= withItemBody (maybe (noResult "meow") pure)
                 >>= loadAndApplyTemplate "templates/timezone.html" tzContext
 
+    create ["index.html"] $ do
+        route idRoute
+        compile @String $
+            loadBody "data/est.json"
+                >>= makeItem
+
     match "templates/*" $ compile templateBodyCompiler
 
 data Timezone = Timezone
